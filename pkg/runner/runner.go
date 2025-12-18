@@ -759,9 +759,10 @@ func Run(config *RunConfig) error {
 	// Mount .claude directory
 	args = append(args, "-v", fmt.Sprintf("%s/.claude:/home/%s/.claude", homeDir, devConfig.RemoteUser))
 
-	// Overlay mount credential file after .claude directory mount
+	// Mount credential file to temp location (overlay mounts into .claude fail on Docker for Mac VirtioFS)
+	// It will be copied into place after container starts
 	if needsCredentialOverlay {
-		args = append(args, "-v", fmt.Sprintf("%s:/home/%s/.claude/.credentials.json", credentialFile, devConfig.RemoteUser))
+		args = append(args, "-v", fmt.Sprintf("%s:/tmp/packnplay-credentials.json", credentialFile))
 	}
 
 	// Ensure parent directory exists in container by creating it on first run
@@ -1286,9 +1287,8 @@ func Run(config *RunConfig) error {
 		}
 	}
 
-	// Copy container-managed credentials into place if needed (host has no .credentials.json)
-	hostCredFile2 := filepath.Join(homeDir, ".claude", ".credentials.json")
-	if !fileExists(hostCredFile2) {
+	// Copy container-managed credentials into place if needed
+	if needsCredentialOverlay {
 		if config.Verbose {
 			fmt.Fprintf(os.Stderr, "Copying container credentials into .claude directory...\n")
 		}
